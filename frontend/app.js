@@ -1,6 +1,7 @@
 const state = {
   role: "family",
-  overview: null
+  overview: null,
+  statusFilter: ""
 };
 
 const roleSelect = document.querySelector("#roleSelect");
@@ -9,6 +10,7 @@ const reservationList = document.querySelector("#reservationList");
 const bedGrid = document.querySelector("#bedGrid");
 const form = document.querySelector("#reservationForm");
 const refreshBtn = document.querySelector("#refreshBtn");
+const statusFilterSelect = document.querySelector("#statusFilter");
 const toast = document.querySelector("#toast");
 
 const careLabels = {
@@ -49,16 +51,42 @@ async function request(path, options = {}) {
   return payload;
 }
 
-async function loadOverview() {
-  state.overview = await request("/api/overview");
-  render();
+async function loadOverview(options = {}) {
+  const { localRefresh = false } = options;
+  const status = state.statusFilter;
+  const url = status ? `/api/overview?status=${encodeURIComponent(status)}` : "/api/overview";
+  const payload = await request(url);
+  state.overview = payload;
+
+  if (localRefresh) {
+    renderStatusFilterOptions();
+    renderReservations();
+  } else {
+    render();
+  }
 }
 
 function render() {
+  renderStatusFilterOptions();
   renderStats();
   renderReservations();
   renderBeds();
   form.querySelector("button").disabled = state.role !== "family";
+}
+
+function renderStatusFilterOptions() {
+  if (!state.overview) {
+    return;
+  }
+  const current = state.statusFilter || "";
+  const labels = state.overview.statusLabels;
+  const options = [
+    `<option value="">全部状态</option>`,
+    ...Object.entries(labels).map(([key, label]) =>
+      `<option value="${key}" ${key === current ? "selected" : ""}>${label}</option>`
+    )
+  ];
+  statusFilterSelect.innerHTML = options.join("");
 }
 
 function renderStats() {
@@ -81,6 +109,10 @@ function renderStats() {
 }
 
 function renderReservations() {
+  if (!state.overview.reservations.length) {
+    reservationList.innerHTML = `<div class="empty-hint"><span class="muted">当前状态下没有预约记录</span></div>`;
+    return;
+  }
   reservationList.innerHTML = state.overview.reservations.map(item => {
     const actions = getActions(item).map(action => `
       <button class="${action.className || ""}" data-id="${item.id}" data-action="${action.name}" data-version="${item.version}">
@@ -164,12 +196,11 @@ async function submitReservation(event) {
   event.preventDefault();
   const body = Object.fromEntries(new FormData(form).entries());
   try {
-    const payload = await request("/api/reservations", {
+    await request("/api/reservations", {
       method: "POST",
       body: JSON.stringify(body)
     });
-    state.overview = payload.overview;
-    render();
+    await loadOverview();
     showToast("预约已提交，床位已预占");
   } catch (error) {
     showToast(error.message);
@@ -200,12 +231,11 @@ async function runAction(event) {
   }
 
   try {
-    const payload = await request(`/api/reservations/${button.dataset.id}/actions/${action}`, {
+    await request(`/api/reservations/${button.dataset.id}/actions/${action}`, {
       method: "POST",
       body: JSON.stringify(body)
     });
-    state.overview = payload.overview;
-    render();
+    await loadOverview();
     showToast("操作已完成，统计和历史已同步");
   } catch (error) {
     showToast(error.message);
@@ -223,10 +253,20 @@ function formatTime(value) {
 
 roleSelect.addEventListener("change", event => {
   state.role = event.target.value;
-  render();
+  loadOverview().catch(error => showToast(error.message));
 });
+
+statusFilterSelect.addEventListener("change", event => {
+  state.statusFilter = event.target.value;
+  loadOverview({ localRefresh: true }).catch(error => showToast(error.message));
+});
+
 form.addEventListener("submit", submitReservation);
 reservationList.addEventListener("click", runAction);
-refreshBtn.addEventListener("click", () => loadOverview().catch(error => showToast(error.message)));
+refreshBtn.addEventListener("click", () => {
+  state.statusFilter = "";
+  statusFilterSelect.value = "";
+  loadOverview().catch(error => showToast(error.message));
+});
 
 loadOverview().catch(error => showToast(error.message));

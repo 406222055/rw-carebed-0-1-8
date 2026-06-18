@@ -178,13 +178,17 @@ function summarize(store) {
   };
 }
 
-function decorate(store) {
+function decorate(store, statusFilter) {
+  let reservations = store.reservations;
+  if (statusFilter && statusLabels[statusFilter]) {
+    reservations = reservations.filter(item => item.status === statusFilter);
+  }
   return {
     roles,
     statusLabels,
     stats: summarize(store),
     beds: store.beds,
-    reservations: store.reservations.map(item => ({
+    reservations: reservations.map(item => ({
       ...item,
       bed: store.beds.find(bed => bed.id === item.bedId) || null,
       statusLabel: statusLabels[item.status] || item.status
@@ -398,7 +402,8 @@ async function handleApi(req, res, url) {
     }
 
     if (req.method === "GET" && url.pathname === "/api/overview") {
-      sendJson(res, 200, decorate(readStore()));
+      const statusFilter = url.searchParams.get("status") || "";
+      sendJson(res, 200, decorate(readStore(), statusFilter));
       return;
     }
 

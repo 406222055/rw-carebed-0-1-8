@@ -66,7 +66,15 @@
       <section class="panel list-panel">
         <div class="panel-title">
           <h2>预约列表</h2>
-          <button id="refreshBtn" type="button">刷新</button>
+          <div class="list-toolbar">
+            <label class="status-filter">
+              <span>状态筛选</span>
+              <select id="statusFilter">
+                <option value="">全部状态</option>
+              </select>
+            </label>
+            <button id="refreshBtn" type="button">刷新</button>
+          </div>
         </div>
         <div class="reservation-list" id="reservationList"></div>
       </section>
