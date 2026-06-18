@@ -58,6 +58,10 @@ async function loadOverview(options = {}) {
   const payload = await request(url);
   state.overview = payload;
 
+  if (payload.visibleStatuses && state.statusFilter && !payload.visibleStatuses.includes(state.statusFilter)) {
+    state.statusFilter = "";
+  }
+
   if (localRefresh) {
     renderStatusFilterOptions();
     renderReservations();
@@ -80,10 +84,11 @@ function renderStatusFilterOptions() {
   }
   const current = state.statusFilter || "";
   const labels = state.overview.statusLabels;
+  const visibleStatuses = state.overview.visibleStatuses || Object.keys(labels);
   const options = [
     `<option value="">全部状态</option>`,
-    ...Object.entries(labels).map(([key, label]) =>
-      `<option value="${key}" ${key === current ? "selected" : ""}>${label}</option>`
+    ...visibleStatuses.map(key =>
+      `<option value="${key}" ${key === current ? "selected" : ""}>${labels[key] || key}</option>`
     )
   ];
   statusFilterSelect.innerHTML = options.join("");

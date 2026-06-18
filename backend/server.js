@@ -178,14 +178,30 @@ function summarize(store) {
   };
 }
 
-function decorate(store, statusFilter) {
+const roleVisibleStatuses = {
+  family: ["submitted", "reception_approved", "nurse_approved", "deposit_confirmed", "rejected", "withdrawn"],
+  reception: ["submitted", "reception_approved", "nurse_approved", "deposit_confirmed", "rejected", "withdrawn"],
+  nurse: ["reception_approved", "nurse_approved", "deposit_confirmed", "rejected", "withdrawn"],
+  finance: ["nurse_approved", "deposit_confirmed", "rejected", "withdrawn"],
+  director: ["submitted", "reception_approved", "nurse_approved", "deposit_confirmed", "rejected", "withdrawn"]
+};
+
+function decorate(store, statusFilter, role) {
   let reservations = store.reservations;
+  const visibleStatuses = roleVisibleStatuses[role] || [];
   if (statusFilter && statusLabels[statusFilter]) {
-    reservations = reservations.filter(item => item.status === statusFilter);
+    if (visibleStatuses.includes(statusFilter)) {
+      reservations = reservations.filter(item => item.status === statusFilter);
+    } else {
+      reservations = [];
+    }
+  } else {
+    reservations = reservations.filter(item => visibleStatuses.includes(item.status));
   }
   return {
     roles,
     statusLabels,
+    visibleStatuses,
     stats: summarize(store),
     beds: store.beds,
     reservations: reservations.map(item => ({
@@ -403,7 +419,7 @@ async function handleApi(req, res, url) {
 
     if (req.method === "GET" && url.pathname === "/api/overview") {
       const statusFilter = url.searchParams.get("status") || "";
-      sendJson(res, 200, decorate(readStore(), statusFilter));
+      sendJson(res, 200, decorate(readStore(), statusFilter, role));
       return;
     }
 
@@ -416,7 +432,7 @@ async function handleApi(req, res, url) {
       const body = await parseBody(req);
       const reservation = createReservation(store, body);
       writeStore(store);
-      sendJson(res, 201, { reservation, overview: decorate(store) });
+      sendJson(res, 201, { reservation, overview: decorate(store, "", role) });
       return;
     }
 
@@ -426,7 +442,7 @@ async function handleApi(req, res, url) {
       const body = await parseBody(req);
       const reservation = applyAction(store, actionMatch[1], actionMatch[2], role, body);
       writeStore(store);
-      sendJson(res, 200, { reservation, overview: decorate(store) });
+      sendJson(res, 200, { reservation, overview: decorate(store, "", role) });
       return;
     }
 
